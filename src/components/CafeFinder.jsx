@@ -9,6 +9,8 @@ const CafeFinder = ({ initialLocation, userLocation }) => {
   const [location, setLocation] = useState(initialLocation || '');
   const [cafes, setCafes] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [isInputFocused, setIsInputFocused] = useState(false);
+  const [inputValue, setInputValue] = useState(initialLocation || '');
   const [error, setError] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('all');
   const [sortBy, setSortBy] = useState('rating');
@@ -56,8 +58,21 @@ const CafeFinder = ({ initialLocation, userLocation }) => {
   }, []);
 
   const searchCafes = async () => {
-    if (!location.trim()) {
-      setError('Please enter a location');
+    const trimmedLocation = location.trim();
+    
+    // Input validation
+    if (!trimmedLocation) {
+      setError('Please enter a location to search for coffee shops');
+      return;
+    }
+    
+    if (trimmedLocation.length < 2) {
+      setError('Please enter at least 2 characters for location');
+      return;
+    }
+    
+    if (trimmedLocation.length > 100) {
+      setError('Location name is too long. Please enter a shorter location.');
       return;
     }
     
@@ -360,93 +375,186 @@ const CafeFinder = ({ initialLocation, userLocation }) => {
         Discover exceptional coffee shops and roasteries near you
       </p>
 
-      {/* Compact Search */}
+      {/* Enhanced Search Section */}
       <div className="max-w-4xl mx-auto mb-8">
-        <div className="bg-white rounded-2xl p-4 shadow-lg border border-gray-100">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex-1 relative">
-              <input
-                type="text"
-                placeholder="Search coffee shops..."
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && searchCafes()}
-                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-amber-400 focus:ring-2 focus:ring-amber-100 outline-none transition-all"
-              />
-              <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">🔍</span>
+        <div className="bg-white/80 backdrop-blur-md rounded-3xl p-6 shadow-2xl border border-white/20">
+          <div className="flex flex-col lg:flex-row gap-4">
+            {/* Main Search Input */}
+            <div className="flex-1 relative group">
+              <div className="absolute inset-0 bg-gradient-to-r from-amber-400 to-orange-400 rounded-2xl blur-lg opacity-0 group-hover:opacity-20 transition-all duration-300"></div>
+              <div className="relative flex items-center">
+                <div className="absolute left-4 text-amber-500 text-lg group-hover:scale-110 transition-transform duration-300">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Enter city, neighborhood, or address..."
+                  value={location}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setLocation(value);
+                    setInputValue(value);
+                    if (error) setError('');
+                  }}
+                  onFocus={() => setIsInputFocused(true)}
+                  onBlur={() => setIsInputFocused(false)}
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      searchCafes();
+                    }
+                  }}
+                  disabled={loading}
+                  className={`w-full pl-12 pr-4 py-4 bg-gray-50 border-2 ${
+                    error 
+                      ? 'border-red-300 focus:border-red-400' 
+                      : isInputFocused 
+                        ? 'border-amber-400 focus:border-amber-500' 
+                        : 'border-gray-200 focus:border-amber-400'
+                  } rounded-2xl focus:ring-4 focus:ring-amber-100 outline-none transition-all duration-300 text-gray-900 placeholder-gray-500 font-medium ${
+                    loading ? 'opacity-70 cursor-not-allowed' : ''
+                  }`}
+                />
+                {location && (
+                  <button
+                    onClick={() => {
+                      setLocation('');
+                      setError('');
+                    }}
+                    className="absolute right-4 text-gray-400 hover:text-gray-600 transition-colors duration-200"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+              
+              {/* Quick Location Suggestions */}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {['New York', 'San Francisco', 'Seattle', 'Portland', 'Austin'].map((city) => (
+                  <button
+                    key={city}
+                    onClick={() => {
+                      setLocation(city);
+                      setError('');
+                      setTimeout(() => searchCafes(), 100);
+                    }}
+                    className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-700 text-sm font-medium rounded-full transition-all duration-200 hover:scale-105"
+                  >
+                    {city}
+                  </button>
+                ))}
+              </div>
             </div>
             
-            <div className="flex gap-2">
-              <select
-                value={sortBy}
-                onChange={(e) => {
-                  setSortBy(e.target.value);
-                  setCafes(sortCafes(cafes, e.target.value));
-                }}
-                className="px-3 py-3 border-2 border-gray-200 rounded-xl focus:border-amber-400 outline-none text-sm"
-              >
-                <option value="rating">⭐ Rating</option>
-                <option value="distance">📍 Distance</option>
-                <option value="price">💰 Price</option>
-              </select>
+            {/* Controls */}
+            <div className="flex gap-3">
+              {/* Sort Dropdown */}
+              <div className="relative group">
+                <select
+                  value={sortBy}
+                  onChange={(e) => {
+                    setSortBy(e.target.value);
+                    setCafes(sortCafes(cafes, e.target.value));
+                  }}
+                  className="appearance-none pl-4 pr-10 py-4 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:border-amber-400 focus:ring-4 focus:ring-amber-100 outline-none transition-all duration-300 text-gray-700 font-medium cursor-pointer hover:bg-gray-100"
+                >
+                  <option value="rating">⭐ Top Rated</option>
+                  <option value="distance">📍 Nearest</option>
+                  <option value="price">💰 Price</option>
+                </select>
+                <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
               
+              {/* Map Toggle */}
               <button
                 onClick={() => setShowMap(!showMap)}
-                className="px-4 py-3 border-2 border-gray-200 rounded-xl hover:border-amber-400 transition-all"
+                className={`px-4 py-4 rounded-2xl border-2 transition-all duration-300 font-medium ${
+                  showMap 
+                    ? 'bg-amber-500 text-white border-amber-500 hover:bg-amber-600' 
+                    : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+                }`}
               >
-                {showMap ? '📋' : '🗺️'}
+                {showMap ? '📋 List' : '🗺️ Map'}
               </button>
               
+              {/* Search Button */}
               <button
                 onClick={searchCafes}
-                disabled={loading}
-                className="px-6 py-3 bg-gradient-to-r from-amber-500 to-amber-600 text-white rounded-xl hover:from-amber-600 hover:to-amber-700 disabled:opacity-50 transition-all font-medium"
+                disabled={loading || !location.trim()}
+                className={`px-6 py-4 rounded-2xl font-medium transition-all duration-300 flex items-center gap-2 ${
+                  loading || !location.trim()
+                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                    : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 hover:shadow-lg hover:scale-105'
+                }`}
               >
-                {loading ? '⏳' : 'Search'}
+                {loading ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    Searching...
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    Search
+                  </>
+                )}
               </button>
             </div>
           </div>
-        </div>
-
-        {/* Compact Filters */}
-        <div className="flex flex-wrap justify-center gap-2 mt-6">
-          {[
-            { key: 'all', label: 'All', icon: '☕' },
-            { key: 'open', label: 'Open', icon: '🟢' },
-            { key: 'highly-rated', label: 'Top Rated', icon: '⭐' },
-            { key: 'nearby', label: 'Nearby', icon: '📍' },
-            { key: 'favorites', label: 'Saved', icon: '❤️' }
-          ].map((filter) => (
-            <button
-              key={filter.key}
-              onClick={() => setSelectedFilter(filter.key)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                selectedFilter === filter.key
-                  ? 'bg-amber-500 text-white shadow-md'
-                  : 'bg-white text-gray-600 hover:bg-amber-50 border border-gray-200'
-              }`}
-            >
-              <span className="text-base">{filter.icon}</span>
-              <span>{filter.label}</span>
-              {filter.key === 'favorites' && favorites.length > 0 && (
-                <span className="bg-red-500 text-white text-xs rounded-full px-2 py-0.5 ml-1">
-                  {favorites.length}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-
-        {error && (
-          <div className="mt-6 p-4 bg-red-50 border border-red-200 rounded-xl">
-            <div className="flex items-center justify-center">
-              <span className="text-lg mr-2">⚠️</span>
-              <p className="text-red-600 font-medium">{error}</p>
+          
+          {/* Error Message */}
+          {error && (
+            <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-center gap-3">
+              <div className="text-red-500 flex-shrink-0">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <p className="text-red-700 text-sm font-medium">{error}</p>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
-    </div>
+
+      {/* Compact Filters */}
+      <div className="flex flex-wrap justify-center gap-2 mt-6 mb-8">
+        {[
+          { key: 'all', label: 'All', icon: '☕' },
+          { key: 'open', label: 'Open', icon: '🟢' },
+          { key: 'highly-rated', label: 'Top Rated', icon: '⭐' },
+          { key: 'nearby', label: 'Nearby', icon: '📍' },
+          { key: 'favorites', label: 'Saved', icon: '❤️' }
+        ].map((filter) => (
+          <button
+            key={filter.key}
+            onClick={() => setSelectedFilter(filter.key)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
+              selectedFilter === filter.key
+                ? 'bg-amber-500 text-white shadow-md'
+                : 'bg-white text-gray-600 hover:bg-amber-50 border border-gray-200'
+            }`}
+          >
+            <span className="text-base">{filter.icon}</span>
+            <span>{filter.label}</span>
+            {filter.key === 'favorites' && favorites.length > 0 && (
+              <span className="bg-red-500 text-white text-xs rounded-full px-2 py-0.5 ml-1">
+                {favorites.length}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      </div>
 
 
         {/* Horizontal Scrolling Cards */}

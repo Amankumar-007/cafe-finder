@@ -12,6 +12,8 @@ const Hero = ({ onSearch, onLocationFound }) => {
   const heroRef = useRef(null);
   const backgroundRef = useRef(null);
 
+
+
   useEffect(() => {
     setIsGeolocationSupported('geolocation' in navigator);
 
